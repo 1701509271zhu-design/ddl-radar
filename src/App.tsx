@@ -1,0 +1,355 @@
+import { useEffect, useMemo, useState } from 'react';
+import { parseNotice } from './parser';
+import { STRINGS, type Lang } from './i18n';
+import { EXAMPLE_NOTICES, sampleTasks } from './sample';
+import {
+  URGENCY_ORDER, newId, sortTasks, urgencyOf,
+  type Category, type Task, type Urgency,
+} from './types';
+
+const STORAGE_KEY = 'ddl-radar-tasks-v1';
+const LANG_KEY = 'ddl-radar-lang';
+
+interface Draft {
+  title: string;
+  dueLocal: string; // value for <input type="datetime-local">
+  category: Category;
+  note: string;
+  matchedDateText: string | null;
+  noDate: boolean;
+  editingId: string | null;
+}
+
+function toLocalInput(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function loadTasks(): Task[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as Task[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function ProgressRing({ ratio }: { ratio: number }) {
+  const r = 30;
+  const c = 2 * Math.PI * r;
+  return (
+    <svg className="ring" width="76" height="76" viewBox="0 0 76 76" role="img"
+      aria-label={`${Math.round(ratio * 100)}%`}>
+      <circle cx="38" cy="38" r={r} className="ring-track" />
+      <circle cx="38" cy="38" r={r} className="ring-value"
+        strokeDasharray={c} strokeDashoffset={c * (1 - ratio)} />
+      <text x="38" y="43" textAnchor="middle" className="ring-text">
+        {Math.round(ratio * 100)}%
+      </text>
+    </svg>
+  );
+}
+
+export default function App() {
+  const [lang, setLang] = useState<Lang>(() =>
+    localStorage.getItem(LANG_KEY) === 'zh' ? 'zh' : 'en');
+  const t = STRINGS[lang];
+
+  const [tasks, setTasks] = useState<Task[]>(loadTasks);
+  const [notice, setNotice] = useState('');
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [view, setView] = useState<'all' | 'today'>('all');
+  const [now] = useState(() => new Date());
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+  }, [tasks]);
+  useEffect(() => {
+    localStorage.setItem(LANG_KEY, lang);
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+  }, [lang]);
+
+  const sorted = useMemo(() => sortTasks(tasks), [tasks]);
+  const open = sorted.filter((x) => !x.done);
+  const stats = useMemo(() => ({
+    open: open.length,
+    today: open.filter((x) => urgencyOf(new Date(x.due), now) === 'today').length,
+    overdue: open.filter((x) => urgencyOf(new Date(x.due), now) === 'overdue').length,
+  }), [open, now]);
+
+  const focusTasks = sorted.filter((x) => {
+    const u = urgencyOf(new Date(x.due), now);
+    return u === 'overdue' || u === 'today';
+  });
+  const focusDone = focusTasks.filter((x) => x.done).length;
+  const focusRatio = focusTasks.length === 0 ? 1 : focusDone / focusTasks.length;
+
+  const visible = view === 'today' ? focusTasks : sorted;
+  const groups = useMemo(() => {
+    const map = new Map<Urgency, Task[]>();
+    for (const task of visible) {
+      if (task.done) continue;
+      const key = urgencyOf(new Date(task.due), now);
+      if (!map.has(key)) map.set(key, []);
+      map.get(key)!.push(task);
+    }
+    return URGENCY_ORDER.filter((u) => map.has(u)).map((u) => [u, map.get(u)!] as const);
+  }, [visible, now]);
+
+  function handleParse() {
+    const result = parseNotice(notice);
+    setDraft({
+      title: result.title,
+      dueLocal: result.due ? toLocalInput(result.due) : '',
+      category: result.category,
+      note: '',
+      matchedDateText: result.matchedDateText,
+      noDate: result.due === null,
+      editingId: null,
+    });
+  }
+
+  function startManual() {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    d.setHours(23, 59, 0, 0);
+    setDraft({
+      title: '', dueLocal: toLocalInput(d), category: 'course', note: '',
+      matchedDateText: null, noDate: false, editingId: null,
+    });
+  }
+
+  function startEdit(task: Task) {
+    setDraft({
+      title: task.title, dueLocal: toLocalInput(new Date(task.due)),
+      category: task.category, note: task.note,
+      matchedDateText: null, noDate: false, editingId: task.id,
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function submitDraft() {
+    if (!draft || !draft.title.trim() || !draft.dueLocal) return;
+    const due = new Date(draft.dueLocal).toISOString();
+    if (draft.editingId) {
+      setTasks((prev) => prev.map((x) => x.id === draft.editingId
+        ? { ...x, title: draft.title.trim(), due, category: draft.category, note: draft.note }
+        : x));
+    } else {
+      setTasks((prev) => [...prev, {
+        id: newId(), title: draft.title.trim(), due, category: draft.category,
+        note: draft.note, done: false, createdAt: new Date().toISOString(),
+      }]);
+      setNotice('');
+    }
+    setDraft(null);
+  }
+
+  const fmtDue = (iso: string) =>
+    new Intl.DateTimeFormat(lang === 'zh' ? 'zh-CN' : 'en-US', {
+      month: 'short', day: 'numeric', weekday: 'short',
+      hour: 'numeric', minute: '2-digit',
+    }).format(new Date(iso));
+
+  return (
+    <div className="page">
+      <header className="hero">
+        <div className="hero-top">
+          <div className="logo" aria-hidden="true">
+            <span className="logo-dot" />
+            <span className="logo-ring r1" />
+            <span className="logo-ring r2" />
+          </div>
+          <button className="lang-toggle" onClick={() => setLang(lang === 'en' ? 'zh' : 'en')}>
+            {lang === 'en' ? '中文' : 'EN'}
+          </button>
+        </div>
+        <h1>DDL Radar</h1>
+        <p className="tagline">{t.tagline}</p>
+        <div className="stats">
+          <span><strong>{stats.open}</strong> {t.statsOpen}</span>
+          <span><strong>{stats.today}</strong> {t.statsToday}</span>
+          <span className={stats.overdue > 0 ? 'stat-alert' : ''}>
+            <strong>{stats.overdue}</strong> {t.statsOverdue}
+          </span>
+        </div>
+      </header>
+
+      <main>
+        <section className="card paste-card">
+          <h2>{t.pasteTitle}</h2>
+          <p className="hint">{t.pasteHint}</p>
+          <textarea
+            value={notice}
+            onChange={(e) => setNotice(e.target.value)}
+            placeholder={t.pastePlaceholder}
+            rows={3}
+          />
+          <div className="row">
+            <button className="btn primary" onClick={handleParse} disabled={!notice.trim()}>
+              {t.parse}
+            </button>
+            <button className="btn ghost" onClick={() => setNotice(EXAMPLE_NOTICES[lang])}>
+              {t.tryExample}
+            </button>
+            <button className="btn ghost" onClick={startManual}>{t.addManually}</button>
+          </div>
+
+          {draft && (
+            <div className="confirm">
+              <h3>{draft.editingId ? t.editTask : t.confirmTitle}</h3>
+              {draft.noDate && <p className="warn">{t.noDate}</p>}
+              {draft.matchedDateText && (
+                <p className="matched">{t.matched}: “{draft.matchedDateText}”</p>
+              )}
+              <label>{t.title}
+                <input value={draft.title}
+                  onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
+              </label>
+              <div className="row wrap">
+                <label className="grow">{t.due}
+                  <input type="datetime-local" value={draft.dueLocal}
+                    onChange={(e) => setDraft({ ...draft, dueLocal: e.target.value, noDate: false })} />
+                </label>
+                <label className="grow">{t.category}
+                  <select value={draft.category}
+                    onChange={(e) => setDraft({ ...draft, category: e.target.value as Category })}>
+                    {(Object.keys(t.categories) as Category[]).map((c) => (
+                      <option key={c} value={c}>{t.categories[c]}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <label>{t.note}
+                <input value={draft.note}
+                  onChange={(e) => setDraft({ ...draft, note: e.target.value })} />
+              </label>
+              <div className="row">
+                <button className="btn primary" onClick={submitDraft}
+                  disabled={!draft.title.trim() || !draft.dueLocal}>
+                  {draft.editingId ? t.save : t.addTask}
+                </button>
+                <button className="btn ghost" onClick={() => setDraft(null)}>{t.cancel}</button>
+              </div>
+            </div>
+          )}
+        </section>
+
+        <section className="card focus-card">
+          <ProgressRing ratio={focusRatio} />
+          <div>
+            <h2>{t.todayFocus}</h2>
+            <p className="hint">{t.todayFocusHint} · {focusDone}/{focusTasks.length} {t.done}</p>
+          </div>
+          <div className="view-toggle" role="tablist">
+            <button className={view === 'all' ? 'active' : ''} onClick={() => setView('all')}>
+              {t.allTasks}
+            </button>
+            <button className={view === 'today' ? 'active' : ''} onClick={() => setView('today')}>
+              {t.todayFocus}
+            </button>
+          </div>
+        </section>
+
+        <section className="list-section">
+          {visible.length === 0 && (
+            <div className="card empty">
+              <p>{view === 'today' && tasks.length > 0 ? t.emptyToday : t.empty}</p>
+              {tasks.length === 0 && (
+                <button className="btn primary"
+                  onClick={() => setTasks(sampleTasks(lang))}>
+                  {t.loadSamples}
+                </button>
+              )}
+            </div>
+          )}
+
+          {groups.map(([urgency, items]) => (
+            <div key={urgency} className="group">
+              <h3 className={`group-title u-${urgency}`}>
+                {t.urgency[urgency]}
+                <span className="count">{items.length}</span>
+              </h3>
+              {items.map((task) => {
+                const u = urgencyOf(new Date(task.due), now);
+                return (
+                  <article key={task.id} className={`task u-${u} ${task.done ? 'is-done' : ''}`}>
+                    <button
+                      className="check"
+                      aria-label={t.done}
+                      onClick={() => setTasks((prev) =>
+                        prev.map((x) => x.id === task.id ? { ...x, done: !x.done } : x))}
+                    >
+                      {task.done ? '✓' : ''}
+                    </button>
+                    <div className="task-body">
+                      <div className="task-title">{task.title}</div>
+                      <div className="task-meta">
+                        <span className={`badge cat-${task.category}`}>{t.categories[task.category]}</span>
+                        <span>{fmtDue(task.due)}</span>
+                        {!task.done && u === 'overdue' && <span className="overdue-tag">{t.overdueBy}</span>}
+                        {task.note && <span className="note">{task.note}</span>}
+                      </div>
+                    </div>
+                    <div className="task-actions">
+                      <button className="btn small ghost" onClick={() => startEdit(task)}>{t.edit}</button>
+                      <button className="btn small danger"
+                        onClick={() => setTasks((prev) => prev.filter((x) => x.id !== task.id))}>
+                        {t.delete}
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          ))}
+
+          {visible.some((x) => x.done) && (
+            <div className="group">
+              <h3 className="group-title u-done">{t.done}
+                <span className="count">{visible.filter((x) => x.done).length}</span>
+              </h3>
+              {visible.filter((x) => x.done).map((task) => (
+                <article key={task.id} className="task is-done">
+                  <button className="check" aria-label={t.done}
+                    onClick={() => setTasks((prev) =>
+                      prev.map((x) => x.id === task.id ? { ...x, done: !x.done } : x))}>✓</button>
+                  <div className="task-body">
+                    <div className="task-title">{task.title}</div>
+                    <div className="task-meta">
+                      <span className={`badge cat-${task.category}`}>{t.categories[task.category]}</span>
+                      <span>{fmtDue(task.due)}</span>
+                    </div>
+                  </div>
+                  <div className="task-actions">
+                    <button className="btn small danger"
+                      onClick={() => setTasks((prev) => prev.filter((x) => x.id !== task.id))}>
+                      {t.delete}
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+
+          {tasks.length > 0 && (
+            <div className="row footer-actions">
+              <button className="btn ghost" onClick={() => setTasks((prev) => [...prev, ...sampleTasks(lang)])}>
+                {t.loadSamples}
+              </button>
+              {tasks.some((x) => x.done) && (
+                <button className="btn ghost" onClick={() => setTasks((prev) => prev.filter((x) => !x.done))}>
+                  {t.clearDone}
+                </button>
+              )}
+            </div>
+          )}
+        </section>
+      </main>
+
+      <footer>{t.footer}</footer>
+    </div>
+  );
+}

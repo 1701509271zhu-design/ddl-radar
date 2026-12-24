@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest';
+import { parseNotice } from './parser';
+
+// Thursday, 2026-12-24 10:00 local time — fixed "now" for all cases.
+const NOW = new Date(2026, 11, 24, 10, 0, 0);
+
+function due(text: string): Date | null {
+  return parseNotice(text, NOW).due;
+}
+
+function expectDue(text: string, y: number, mo: number, d: number, h = 23, min = 59) {
+  const got = due(text);
+  expect(got, text).not.toBeNull();
+  expect(
+    [got!.getFullYear(), got!.getMonth() + 1, got!.getDate(), got!.getHours(), got!.getMinutes()],
+    text,
+  ).toEqual([y, mo, d, h, min]);
+}
+
+describe('Chinese date expressions', () => {
+  it('今天', () => expectDue('今天交实验报告', 2026, 12, 24));
+  it('明天', () => expectDue('明天交作业', 2026, 12, 25));
+  it('后天', () => expectDue('后天考试', 2026, 12, 26));
+  it('大后天', () => expectDue('大后天提交材料', 2026, 12, 27));
+  it('3天后', () => expectDue('3天后交论文', 2026, 12, 27));
+  it('三天后 (Chinese numeral)', () => expectDue('三天后交论文', 2026, 12, 27));
+  it('本周五', () => expectDue('本周五交作业', 2026, 12, 25));
+  it('下周五', () => expectDue('下周五交作业', 2027, 1, 1));
+  it('下周一', () => expectDue('下周一上课交报告', 2026, 12, 28));
+  it('周六 (bare weekday = next occurrence)', () => expectDue('周六团建', 2026, 12, 26));
+  it('星期日', () => expectDue('星期日交周报', 2026, 12, 27));
+  it('12月30日', () => expectDue('12月30日截止', 2026, 12, 30));
+  it('12月30日23:59', () => expectDue('作业12月30日23:59截止', 2026, 12, 30, 23, 59));
+  it('2027年1月5日', () => expectDue('2027年1月5日考试', 2027, 1, 5));
+  it('1月5日 rolls to next year when past', () => expectDue('1月5日交作业', 2027, 1, 5));
+  it('明天下午3点半', () => expectDue('明天下午3点半开会交材料', 2026, 12, 25, 15, 30));
+  it('明天晚上8点', () => expectDue('明天晚上8点交作业', 2026, 12, 25, 20, 0));
+  it('12/30', () => expectDue('12/30 前提交', 2026, 12, 30));
+});
+
+describe('English date expressions', () => {
+  it('today', () => expectDue('Homework due today', 2026, 12, 24));
+  it('tomorrow', () => expectDue('Submit the lab report tomorrow', 2026, 12, 25));
+  it('day after tomorrow', () => expectDue('Quiz day after tomorrow', 2026, 12, 26));
+  it('in 5 days', () => expectDue('Essay due in 5 days', 2026, 12, 29));
+  it('this Friday', () => expectDue('Assignment due this Friday', 2026, 12, 25));
+  it('next Friday', () => expectDue('Assignment due next Friday', 2027, 1, 1));
+  it('next Monday', () => expectDue('Reading due next Monday', 2026, 12, 28));
+  it('Dec 30', () => expectDue('Project due Dec 30', 2026, 12, 30));
+  it('December 30th, 2026', () => expectDue('Due December 30th, 2026', 2026, 12, 30));
+  it('30 Dec', () => expectDue('Due 30 Dec', 2026, 12, 30));
+  it('Jan 5 rolls to next year', () => expectDue('Exam on Jan 5', 2027, 1, 5));
+  it('Dec 30, 11:59 PM', () => expectDue('Submit by Dec 30, 11:59 PM', 2026, 12, 30, 23, 59));
+  it('tomorrow 11pm', () => expectDue('Homework tomorrow 11pm', 2026, 12, 25, 23, 0));
+  it('2026-12-30 18:00', () => expectDue('Deadline 2026-12-30 18:00', 2026, 12, 30, 18, 0));
+});
+
+describe('no date / category / title', () => {
+  it('returns null due instead of guessing', () => {
+    const r = parseNotice('记得复习一下上周的内容', NOW);
+    expect(r.due).toBeNull();
+    expect(r.matchedDateText).toBeNull();
+  });
+  it('empty input', () => {
+    expect(parseNotice('   ', NOW).due).toBeNull();
+  });
+  it('detects exam category (Chinese)', () => {
+    expect(parseNotice('下周五期末考试', NOW).category).toBe('exam');
+  });
+  it('detects admin category (English)', () => {
+    expect(parseNotice('Course registration closes Dec 30', NOW).category).toBe('admin');
+  });
+  it('detects life category', () => {
+    expect(parseNotice('明天宿舍聚餐', NOW).category).toBe('life');
+  });
+  it('defaults to course', () => {
+    expect(parseNotice('明天交作业', NOW).category).toBe('course');
+  });
+  it('extracts a usable title without the date phrase', () => {
+    const r = parseNotice('请大家于12月30日23:59前提交增材制造课程报告', NOW);
+    expect(r.title).toContain('增材制造课程报告');
+    expect(r.title).not.toContain('12月30日');
+  });
+  it('extracts English title', () => {
+    const r = parseNotice('Physics homework due tomorrow', NOW);
+    expect(r.title.toLowerCase()).toContain('physics homework');
+  });
+});
