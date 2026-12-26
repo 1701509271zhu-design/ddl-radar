@@ -59,6 +59,35 @@ export default function App() {
   const t = STRINGS[lang];
 
   const [tasks, setTasks] = useState<Task[]>(loadTasks);
+  const [deleted, setDeleted] = useState<Task | null>(null);
+
+  useEffect(() => {
+    if (!deleted) return;
+    const timer = window.setTimeout(() => setDeleted(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [deleted]);
+
+  function deleteTask(task: Task) {
+    setDeleted(task);
+    setTasks(prev => prev.filter(x => x.id !== task.id));
+    setDrafts(prev => prev.filter(d => d.editingId !== task.id));
+  }
+
+  function clearAll() {
+    if (!window.confirm(t.confirmClearAll)) return;
+    setDeleted(null);
+    setTasks([]);
+    setDrafts(prev => prev.filter(d => !d.editingId));
+  }
+
+  function loadSamples() {
+    const time = new Date();
+    const samples = sampleTasks(lang, time);
+    setNow(time);
+    setView('all');
+    setTasks(prev => [...prev, ...samples]);
+  }
+
   const [notice, setNotice] = useState('');
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const batch = drafts.length > 1;
@@ -320,7 +349,7 @@ export default function App() {
               <p>{view === 'today' && tasks.length > 0 ? t.emptyToday : t.empty}</p>
               {tasks.length === 0 && (
                 <button className="btn primary"
-                  onClick={() => setTasks(sampleTasks(lang))}>
+                  onClick={loadSamples}>
                   {t.loadSamples}
                 </button>
               )}
@@ -357,7 +386,7 @@ export default function App() {
                     <div className="task-actions">
                       <button className="btn small ghost" onClick={() => startEdit(task)}>{t.edit}</button>
                       <button className="btn small danger"
-                        onClick={() => setTasks((prev) => prev.filter((x) => x.id !== task.id))}>
+                        onClick={() => deleteTask(task)}>
                         {t.delete}
                       </button>
                     </div>
@@ -386,7 +415,7 @@ export default function App() {
                   </div>
                   <div className="task-actions">
                     <button className="btn small danger"
-                      onClick={() => setTasks((prev) => prev.filter((x) => x.id !== task.id))}>
+                      onClick={() => deleteTask(task)}>
                       {t.delete}
                     </button>
                   </div>
@@ -397,7 +426,7 @@ export default function App() {
 
           {tasks.length > 0 && (
             <div className="row footer-actions">
-              <button className="btn ghost" onClick={() => setTasks((prev) => [...prev, ...sampleTasks(lang)])}>
+              <button className="btn ghost" onClick={loadSamples}>
                 {t.loadSamples}
               </button>
               {tasks.some((x) => x.done) && (
@@ -405,11 +434,21 @@ export default function App() {
                   {t.clearDone}
                 </button>
               )}
+              <button className="btn danger" onClick={clearAll}>{t.clearAll}</button>
             </div>
           )}
         </section>
       </main>
 
+      {deleted && (
+        <div className="undo-toast row" role="status">
+          <span>{t.deleted}</span>
+          <button className="btn small ghost" onClick={() => {
+            setTasks(prev => [...prev, deleted]);
+            setDeleted(null);
+          }}>{t.undo}</button>
+        </div>
+      )}
       <footer>{t.footer}</footer>
     </div>
   );

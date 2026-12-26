@@ -30,10 +30,8 @@ export function urgencyOf(due: Date, now: Date = new Date()): Urgency {
   if (diffDays < 0) return 'overdue';
   if (diffDays === 0) return due.getTime() < now.getTime() ? 'overdue' : 'today';
   if (diffDays <= 3) return 'within3days';
-  // "this week" = up to and including the coming Sunday
-  const dow = today.getDay(); // 0 = Sunday
-  const daysToSunday = dow === 0 ? 0 : 7 - dow;
-  if (diffDays <= Math.max(daysToSunday, 3)) return 'thisweek';
+  // Rolling week so all five bands are available every day.
+  if (diffDays <= 7) return 'thisweek';
   return 'later';
 }
 

@@ -110,7 +110,7 @@ describe('parseNotices', () => {
     expect(results.map(r => r.due)).toEqual([
       new Date(2027, 0, 1, 23, 59), new Date(2026, 11, 30, 18), new Date(2026, 11, 25, 20),
     ]);
-    expect(results.map(r => r.title)).toEqual(['高数作业', '英语演讲稿 发到邮箱', '实验报告']);
+    expect(results.map(r => r.title)).toEqual(['高数作业', '英语演讲稿', '实验报告']);
   });
 
   it('strips English bullets and keeps categories separate', () => {
@@ -143,5 +143,22 @@ describe('parseNotices', () => {
   it('skips headings and empty lines', () => {
     expect(parseNotices('本周作业安排：\n\n今天作业\nAssignments:\n- Essay tomorrow', NOW))
       .toEqual(['今天作业', 'Essay tomorrow'].map(item => parseNotice(item, NOW)));
+  });
+});
+
+describe('submission instructions', () => {
+  it.each([
+    ['英语演讲稿12月30日18:00前发到邮箱', '英语演讲稿'],
+    ['英语演讲稿明天提交', '英语演讲稿'],
+    ['实验报告明天交', '实验报告'],
+    ['Speech draft due tomorrow, please send to my email', 'Speech draft'],
+    ['Speech draft due tomorrow, submit via email', 'Speech draft'],
+    ['Physics homework due next Friday 11:59 PM, please submit on the course portal.', 'Physics homework'],
+    ['Email etiquette due tomorrow', 'Email etiquette'],
+  ])('%s', (text, title) => {
+    expect(parseNotice(text, NOW).title).toBe(title);
+  });
+  it('preserves the deadline', () => {
+    expectDue('英语演讲稿12月30日18:00前发到邮箱', 2026, 12, 30, 18, 0);
   });
 });

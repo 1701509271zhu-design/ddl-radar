@@ -7,11 +7,13 @@ export function sampleTasks(lang: Lang, now: Date = new Date()): Task[] {
     const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + addDays, h, min);
     return d.toISOString();
   };
+  const endOfToday = new Date(now);
+  endOfToday.setHours(23, 59, 59, 999);
   const rows: Array<[string, string, Task['category'], string, boolean]> =
     lang === 'zh'
       ? [
           ['增材制造课程报告', at(-1, 23, 59), 'course', '已逾期示例', false],
-          ['ai4am 课程代码练习', at(0, 23, 59), 'course', '', false],
+          ['ai4am 课程代码练习', endOfToday.toISOString(), 'course', '', false],
           ['长跑打卡', at(0, 15, 20), 'life', '', true],
           ['期末复习计划提交', at(2, 22, 0), 'exam', '', false],
           ['选课系统确认', at(4, 17, 0), 'admin', '', false],
@@ -19,7 +21,7 @@ export function sampleTasks(lang: Lang, now: Date = new Date()): Task[] {
         ]
       : [
           ['Additive manufacturing report', at(-1, 23, 59), 'course', 'Overdue example', false],
-          ['AI course coding exercise', at(0, 23, 59), 'course', '', false],
+          ['AI course coding exercise', endOfToday.toISOString(), 'course', '', false],
           ['Long-run check-in', at(0, 15, 20), 'life', '', true],
           ['Final exam review plan', at(2, 22, 0), 'exam', '', false],
           ['Confirm course selection', at(4, 17, 0), 'admin', '', false],

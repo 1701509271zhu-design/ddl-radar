@@ -1,10 +1,10 @@
 # DDL Radar
 
+[Live demo](https://1701509271zhu-design.github.io/ddl-radar/)
+
 **Paste any class notice and DDL Radar turns it into a deadline list sorted by urgency, so students never miss an assignment again.**
 
 Built for [Cosmo Hacks 2026](https://cosmohacks.devpost.com/) — theme: *Tech for Student & Community Life*.
-
-[Live demo](https://1701509271zhu-design.github.io/ddl-radar/)
 
 GitHub Actions tests, builds and deploys the site to GitHub Pages on each push to `main` or when the deployment workflow is run manually.
 
@@ -15,18 +15,26 @@ Student deadlines are scattered across course group chats, emails, academic port
 ## Features
 
 - **One notice, multiple tasks** — Click **Try 3 tasks** to preview a bilingual feature that splits a list on line breaks or semicolons (； or ;). It skips headings ending in a colon, removes list markers and keeps only the first copy of each identical item. Review each title, deadline and category, then click **Add all**. If a date is missing or invalid, fill it in or remove that item first. Single tasks keep the original confirmation card.
-- **Smart notice parsing (English + Chinese)** — Paste a notice and a hand-written, fully on-device rule engine extracts the title, due date/time and category. It understands expressions such as:
+- **Smart notice parsing (English + Chinese)** — Paste a notice and a hand-written, fully on-device rule engine extracts the title, due date/time and category. It removes common submission instructions from titles and understands expressions such as:
   - `Physics homework due next Friday 11:59 PM`
   - `Submit by Dec 30, 11:59 PM`
   - `请大家于12月30日23:59前提交课程报告`
   - `明天下午3点半交实验报告`, `下周五期末考试`
   - The parsed result is shown in an editable confirmation card before anything is added. If the date is missing or invalid, the app says so and asks you to fill it in — it never guesses.
-- **Urgency radar** — Every task is automatically graded *overdue / today / within 3 days / this week / later*, grouped by icon and color, and sorted by due time. Each open task shows a relative time beside its deadline. The responsive dark interface supports keyboard focus indicators and reduced motion.
+- **Urgency radar** — Every task is automatically graded *Overdue / Today / Within 3 days / Next 7 days / Later*, grouped by icon and color, and sorted by due time. “Next 7 days” (未来7天) covers days 4–7 from today, even across a Sunday. Each open task shows a relative time beside its deadline. The responsive dark interface supports keyboard focus indicators and reduced motion.
 - **Today focus** — The list shows overdue tasks and tasks due today. The ring counts completed tasks due today against all tasks due today, including those overdue since earlier today. Urgency and focus refresh every minute.
-- **Task management** — Add, edit, delete and check off tasks with title, due datetime, category (course / exam / admin / life) and notes.
+- **Task management** — Add, edit, delete and check off tasks with title, due datetime, category (course / exam / admin / life) and notes. Undo the most recent single deletion within five seconds. Clear completed tasks separately or confirm **Clear all** to remove every task.
 - **One-click sample data** — Judges and first-time users can see every urgency band instantly.
 - **Bilingual UI** — English by default, one tap to switch to Chinese.
 - **Zero backend** — All data lives in your browser's `localStorage`. No account, no server, works offline after load.
+
+## Screenshots
+
+![Deadlines grouped by urgency](screenshots/01-home-urgency.png)
+
+![Reviewing multiple tasks from one notice](screenshots/02-multi-task-split.png)
+
+![Today focus and progress ring](screenshots/03-today-focus.png)
 
 ## Run it locally
 

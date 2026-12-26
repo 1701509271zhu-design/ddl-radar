@@ -261,3 +261,15 @@ footer { text-align: center; color: var(--muted); font-size: 14px; margin-top: 2
   *, *::before, *::after { animation: none !important; transition: none !important; }
   button:enabled:active { transform: none; }
 }
+
+.undo-toast {
+  position: fixed;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  background: var(--panel-2);
+  padding: 10px 16px;
+  border-radius: var(--radius);
+  box-shadow: 0 4px 24px #0008;
+}

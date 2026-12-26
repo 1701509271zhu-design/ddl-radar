@@ -247,12 +247,15 @@ function extractTitle(text: string, removeSpans: string[]): string {
   // Drop common notice filler in both languages.
   t = t
     .replace(/【[^】]*】/g, ' ')
+    .replace(/(?:请)?(?:发送到|发到|发至|发送至)(?:老师|指定)?邮箱[。！!\s]*$/, ' ')
+    .replace(/\b(?:please\s+)?(?:submit|send|turn in|hand in)\s+(?:via|by|to|on)\s+(?:(?:my|the|your)\s+)?(?:e-?mail|inbox|course portal)[.!\s]*$/i, ' ')
     .replace(/请(大家|同学们|各位)?(于|在)?/g, ' ')
     .replace(/(截止|之前|前)(提交|完成|交|上交)?/g, ' ')
     .replace(/\b(due|deadline|submit|by|before|please|reminder|note)\b[:：]?/gi, ' ')
     .replace(/[，。；：、,.!?！？;:\n\r\t]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+  t = t.replace(/\s+(?:提交|上交|交|hand in|turn in)$/i, '');
   // Prefer the first meaningful chunk; keep it short enough for a card.
   if (t.length > 60) t = t.slice(0, 60).trim();
   return t;
