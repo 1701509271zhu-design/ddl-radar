@@ -162,6 +162,24 @@ export default function App() {
     setDrafts([]);
   }
 
+  function relativeTime(iso: string) {
+    const due = new Date(iso);
+    const delta = due.getTime() - now.getTime();
+    const minutes = Math.abs(delta) / 60_000;
+    if (delta < 0) {
+      if (minutes < 60) return t.lateMinutes(Math.max(1, Math.floor(minutes)));
+      if (minutes < 1440) return t.lateHours(Math.floor(minutes / 60));
+      return t.lateDays(Math.floor(minutes / 1440));
+    }
+    // Count local calendar days independently of daylight-saving shifts.
+    const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+    const days = (day(due) - day(now)) / 86_400_000;
+    if (days > 1) return t.daysLeft(days);
+    if (days === 1) return t.tomorrow;
+    if (minutes < 1) return t.dueNow;
+    return minutes < 60 ? t.inMinutes(Math.ceil(minutes)) : t.inHours(Math.floor(minutes / 60));
+  }
+
   const fmtDue = (iso: string) =>
     new Intl.DateTimeFormat(lang === 'zh' ? 'zh-CN' : 'en-US', {
       month: 'short', day: 'numeric', weekday: 'short',
@@ -331,8 +349,8 @@ export default function App() {
                       <div className="task-title">{task.title}</div>
                       <div className="task-meta">
                         <span className={`badge cat-${task.category}`}>{t.categories[task.category]}</span>
-                        <span>{fmtDue(task.due)}</span>
-                        {!task.done && u === 'overdue' && <span className="overdue-tag">{t.overdueBy}</span>}
+                        <span className="due-time">{fmtDue(task.due)}</span>
+                        <span className="relative-time">{relativeTime(task.due)}</span>
                         {task.note && <span className="note">{task.note}</span>}
                       </div>
                     </div>
@@ -363,7 +381,7 @@ export default function App() {
                     <div className="task-title">{task.title}</div>
                     <div className="task-meta">
                       <span className={`badge cat-${task.category}`}>{t.categories[task.category]}</span>
-                      <span>{fmtDue(task.due)}</span>
+                      <span className="due-time">{fmtDue(task.due)}</span>
                     </div>
                   </div>
                   <div className="task-actions">

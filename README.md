@@ -17,7 +17,7 @@ Student deadlines are scattered across course group chats, emails, academic port
   - `请大家于12月30日23:59前提交课程报告`
   - `明天下午3点半交实验报告`, `下周五期末考试`
   - The parsed result is shown in an editable confirmation card before anything is added. If the date is missing or invalid, the app says so and asks you to fill it in — it never guesses.
-- **Urgency radar** — Every task is automatically graded *overdue / today / within 3 days / this week / later*, color-coded, grouped and sorted by due time.
+- **Urgency radar** — Every task is automatically graded *overdue / today / within 3 days / this week / later*, grouped by icon and color, and sorted by due time. Each open task shows a relative time beside its deadline. The responsive dark interface supports keyboard focus indicators and reduced motion.
 - **Today focus** — The list shows overdue tasks and tasks due today. The ring counts completed tasks due today against all tasks due today, including those overdue since earlier today. Urgency and focus refresh every minute.
 - **Task management** — Add, edit, delete and check off tasks with title, due datetime, category (course / exam / admin / life) and notes.
 - **One-click sample data** — Judges and first-time users can see every urgency band instantly.
