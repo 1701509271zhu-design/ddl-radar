@@ -86,3 +86,16 @@ describe('no date / category / title', () => {
     expect(r.title.toLowerCase()).toContain('physics homework');
   });
 });
+
+describe('Calendar validation', () => {
+  it.each([
+    '2月30日', '13月1日', '2027年2月29日', '2026-04-31', '2026/00/01',
+    '2/30', '12-00', 'Feb 29', '31 April 2027',
+  ])('leaves the deadline blank for %s', (text) => {
+    expect(parseNotice(text, NOW)).toMatchObject({ due: null, matchedDateText: null });
+  });
+
+  it('accepts a real leap day', () => {
+    expectDue('2028年2月29日', 2028, 2, 29);
+  });
+});

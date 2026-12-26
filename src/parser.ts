@@ -83,29 +83,31 @@ function findDate(text: string, now: Date): DateHit | null {
 
   let m: RegExpMatchArray | null;
 
-  // 2026-12-30 / 2026/12/30
-  if ((m = text.match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/))) {
-    push(new Date(+m[1], +m[2] - 1, +m[3]), m);
-  }
-  // 2026年12月30日
-  if ((m = text.match(/(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*[日号]/))) {
-    push(new Date(+m[1], +m[2] - 1, +m[3]), m);
-  }
-  // 12月30日 (no year: roll to next year if already past)
-  if ((m = text.match(/(?<!\d)(\d{1,2})\s*月\s*(\d{1,2})\s*[日号]/))) {
-    let d = new Date(now.getFullYear(), +m[1] - 1, +m[2]);
-    if (d.getTime() < atDay(now, 0).getTime()) d = new Date(now.getFullYear() + 1, +m[1] - 1, +m[2]);
-    push(d, m);
-  }
-  // 12/30 or 12-30 (month/day, only when not part of a longer number)
-  if ((m = text.match(/(?<![\d/-])(\d{1,2})[/-](\d{1,2})(?![\d/-])/))) {
-    const month = +m[1];
-    const day = +m[2];
-    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
-      let d = new Date(now.getFullYear(), month - 1, day);
-      if (d.getTime() < atDay(now, 0).getTime()) d = new Date(now.getFullYear() + 1, month - 1, day);
-      push(d, m);
+  // Resolve the intended year before checking for JavaScript Date overflow.
+  function addCalendarDate(match: RegExpMatchArray, month: number, day: number, year?: string) {
+    let y = year ? Number(year) : now.getFullYear();
+    if (!year && (month < now.getMonth() || (month === now.getMonth() && day < now.getDate()))) {
+      y++;
     }
+    const date = new Date(y, month, day);
+    if (date.getFullYear() !== y || date.getMonth() !== month || date.getDate() !== day) {
+      return false;
+    }
+    push(date, match);
+    return true;
+  }
+
+  // 2026-12-30 / 2026/12/30
+  if ((m = text.match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?!\d)/))) {
+    if (!addCalendarDate(m, +m[2] - 1, +m[3], m[1])) return null;
+  }
+  // 2026年12月30日 / 12月30日
+  if ((m = text.match(/(?<!\d)(?:(\d{4})\s*年\s*)?(\d{1,2})\s*月\s*(\d{1,2})\s*[日号]/))) {
+    if (!addCalendarDate(m, +m[2] - 1, +m[3], m[1])) return null;
+  }
+  // 12/30 or 12-30
+  if ((m = text.match(/(?<![\d/-])(\d{1,2})[/-](\d{1,2})(?![\d/-])/))) {
+    if (!addCalendarDate(m, +m[1] - 1, +m[2])) return null;
   }
   // Dec 30 / December 30th, 2026
   const monthNames = Object.keys(EN_MONTHS).sort((a, b) => b.length - a.length).join('|');
@@ -113,20 +115,14 @@ function findDate(text: string, now: Date): DateHit | null {
     `\\b(${monthNames})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:\\s*,?\\s*(\\d{4}))?\\b`, 'i');
   if ((m = text.match(reMonthDay))) {
     const month = EN_MONTHS[m[1].toLowerCase()];
-    const year = m[3] ? +m[3] : now.getFullYear();
-    let d = new Date(year, month, +m[2]);
-    if (!m[3] && d.getTime() < atDay(now, 0).getTime()) d = new Date(year + 1, month, +m[2]);
-    push(d, m);
+    if (!addCalendarDate(m, month, +m[2], m[3])) return null;
   }
   // 30 Dec / 30th December
   const reDayMonth = new RegExp(
     `\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(${monthNames})\\.?(?:\\s*,?\\s*(\\d{4}))?\\b`, 'i');
   if ((m = text.match(reDayMonth))) {
     const month = EN_MONTHS[m[2].toLowerCase()];
-    const year = m[3] ? +m[3] : now.getFullYear();
-    let d = new Date(year, month, +m[1]);
-    if (!m[3] && d.getTime() < atDay(now, 0).getTime()) d = new Date(year + 1, month, +m[1]);
-    push(d, m);
+    if (!addCalendarDate(m, month, +m[1], m[3])) return null;
   }
 
   // Chinese relative days (longest first so 大后天 wins over 后天)

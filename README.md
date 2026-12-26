@@ -15,9 +15,9 @@ Student deadlines are scattered across course group chats, emails, academic port
   - `Submit by Dec 30, 11:59 PM`
   - `请大家于12月30日23:59前提交课程报告`
   - `明天下午3点半交实验报告`, `下周五期末考试`
-  - The parsed result is shown in an editable confirmation card before anything is added. If no date is recognized, the app says so and asks you to fill it in — it never guesses.
+  - The parsed result is shown in an editable confirmation card before anything is added. If the date is missing or invalid, the app says so and asks you to fill it in — it never guesses.
 - **Urgency radar** — Every task is automatically graded *overdue / today / within 3 days / this week / later*, color-coded, grouped and sorted by due time.
-- **Today focus** — A focused view of overdue + due-today tasks with a completion progress ring.
+- **Today focus** — The list shows overdue tasks and tasks due today. The ring counts completed tasks due today against all tasks due today, including those overdue since earlier today. Urgency and focus refresh every minute.
 - **Task management** — Add, edit, delete and check off tasks with title, due datetime, category (course / exam / admin / life) and notes.
 - **One-click sample data** — Judges and first-time users can see every urgency band instantly.
 - **Bilingual UI** — English by default, one tap to switch to Chinese.
@@ -40,7 +40,7 @@ npm run preview  # preview the production build
 | File | What it does |
 |---|---|
 | `src/parser.ts` | The bilingual notice parser: date/time rule engine, category detection, title extraction |
-| `src/parser.test.ts` | 40 unit tests covering Chinese and English date expressions |
+| `src/parser.test.ts` | Unit tests covering Chinese and English date expressions |
 | `src/types.ts` | Task model, urgency grading and sorting |
 | `src/App.tsx` | The whole UI: smart paste, confirmation card, today focus, grouped list |
 | `src/i18n.ts` | English / Chinese UI strings |

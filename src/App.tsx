@@ -61,7 +61,12 @@ export default function App() {
   const [notice, setNotice] = useState('');
   const [draft, setDraft] = useState<Draft | null>(null);
   const [view, setView] = useState<'all' | 'today'>('all');
-  const [now] = useState(() => new Date());
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
@@ -83,8 +88,9 @@ export default function App() {
     const u = urgencyOf(new Date(x.due), now);
     return u === 'overdue' || u === 'today';
   });
-  const focusDone = focusTasks.filter((x) => x.done).length;
-  const focusRatio = focusTasks.length === 0 ? 1 : focusDone / focusTasks.length;
+  const todayTasks = focusTasks.filter((x) => new Date(x.due).toDateString() === now.toDateString());
+  const focusDone = todayTasks.filter((x) => x.done).length;
+  const focusRatio = todayTasks.length === 0 ? 1 : focusDone / todayTasks.length;
 
   const visible = view === 'today' ? focusTasks : sorted;
   const groups = useMemo(() => {
@@ -241,7 +247,7 @@ export default function App() {
           <ProgressRing ratio={focusRatio} />
           <div>
             <h2>{t.todayFocus}</h2>
-            <p className="hint">{t.todayFocusHint} · {focusDone}/{focusTasks.length} {t.done}</p>
+            <p className="hint">{t.todayFocusHint} · {focusDone}/{todayTasks.length} {t.done}</p>
           </div>
           <div className="view-toggle" role="tablist">
             <button className={view === 'all' ? 'active' : ''} onClick={() => setView('all')}>
