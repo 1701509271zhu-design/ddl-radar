@@ -10,6 +10,7 @@ Student deadlines are scattered across course group chats, emails, academic port
 
 ## Features
 
+- **One notice, multiple tasks** — Click **Try 3 tasks** to preview a bilingual feature that splits a list on line breaks or semicolons (； or ;). It skips headings ending in a colon, removes list markers and keeps only the first copy of each identical item. Review each title, deadline and category, then click **Add all**. If a date is missing or invalid, fill it in or remove that item first. Single tasks keep the original confirmation card.
 - **Smart notice parsing (English + Chinese)** — Paste a notice and a hand-written, fully on-device rule engine extracts the title, due date/time and category. It understands expressions such as:
   - `Physics homework due next Friday 11:59 PM`
   - `Submit by Dec 30, 11:59 PM`

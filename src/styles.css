@@ -180,3 +180,19 @@ footer { text-align: center; color: var(--muted); font-size: .85rem; margin-top:
   .task-actions { margin-left: 40px; }
   .view-toggle { margin-left: 0; }
 }
+
+/* Multi-task review */
+.btn.batch-example { color: var(--accent); border-color: var(--accent); }
+.batch-item {
+  margin: 12px 0; padding: 12px; background: var(--panel);
+  border: 1px solid rgba(255,255,255,.14); border-radius: 12px;
+}
+.batch-heading { display: flex; align-items: center; justify-content: space-between; color: var(--accent); }
+.batch-fields { display: grid; grid-template-columns: minmax(0, 1fr) 240px 130px; gap: 10px; }
+.batch-fields .row { display: contents; }
+.batch-fields label { min-width: 0; margin: 6px 0 0; }
+.batch-fields input, .batch-fields select { min-width: 0; color: var(--text); }
+.batch-fields input[aria-invalid="true"] { border-color: var(--warn); }
+@media (max-width: 740px) {
+  .batch-fields { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}

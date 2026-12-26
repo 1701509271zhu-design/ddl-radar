@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseNotice } from './parser';
+import { parseNotice, parseNotices } from './parser';
 
 // Thursday, 2026-12-24 10:00 local time — fixed "now" for all cases.
 const NOW = new Date(2026, 11, 24, 10, 0, 0);
@@ -97,5 +97,51 @@ describe('Calendar validation', () => {
 
   it('accepts a real leap day', () => {
     expectDue('2028年2月29日', 2028, 2, 29);
+  });
+});
+
+describe('parseNotices', () => {
+  it('splits numbered Chinese assignments and parses each deadline independently', () => {
+    const results = parseNotices([
+      '1. 高数作业下周五23:59前提交',
+      '2、英语演讲稿12月30日18:00前发到邮箱',
+      '（3）实验报告明天晚上8点前交',
+    ].join('\n'), NOW);
+    expect(results.map(r => r.due)).toEqual([
+      new Date(2027, 0, 1, 23, 59), new Date(2026, 11, 30, 18), new Date(2026, 11, 25, 20),
+    ]);
+    expect(results.map(r => r.title)).toEqual(['高数作业', '英语演讲稿 发到邮箱', '实验报告']);
+  });
+
+  it('strips English bullets and keeps categories separate', () => {
+    const results = parseNotices('- Math exam tomorrow\r\n- Course registration closes Dec 30', NOW);
+    expect(results.map(r => r.category)).toEqual(['exam', 'admin']);
+    expect(results[0].title).toBe('Math exam');
+  });
+
+  it.each(['；', ';'])('splits inline items at %s', separator => {
+    expect(parseNotices('今天作业' + separator + '明天考试', NOW))
+      .toEqual(['今天作业', '明天考试'].map(item => parseNotice(item, NOW)));
+  });
+
+  it('preserves the single notice result', () => {
+    const text = 'Reminder: Physics homework due next Friday 11:59 PM';
+    expect(parseNotices(text, NOW)).toEqual([parseNotice(text, NOW)]);
+  });
+
+  it('keeps undated and invalid items without borrowing a date', () => {
+    const results = parseNotices('明天交作业；实验报告；2月30日考试', NOW);
+    expect(results.map(r => r.due)).toEqual([new Date(2026, 11, 25, 23, 59), null, null]);
+    expect(results[1].title).toBe('实验报告');
+  });
+
+  it('deduplicates exact items after removing markers', () => {
+    expect(parseNotices('* Math tomorrow\n• Math tomorrow\nMath today', NOW))
+      .toEqual(['Math tomorrow', 'Math today'].map(item => parseNotice(item, NOW)));
+  });
+
+  it('skips headings and empty lines', () => {
+    expect(parseNotices('本周作业安排：\n\n今天作业\nAssignments:\n- Essay tomorrow', NOW))
+      .toEqual(['今天作业', 'Essay tomorrow'].map(item => parseNotice(item, NOW)));
   });
 });

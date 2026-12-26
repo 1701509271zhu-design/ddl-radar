@@ -276,3 +276,16 @@ export function parseNotice(text: string, now: Date = new Date()): ParseResult {
   const title = extractTitle(clean, [dateHit?.text ?? '', timeHit?.text ?? '']);
   return { title, due, category, matchedDateText: dateHit?.text ?? null };
 }
+
+/** Split a list before parsing so dates and categories stay local to each item. */
+export function parseNotices(text: string, now: Date = new Date()): ParseResult[] {
+  const items = new Set<string>();
+  for (const segment of text.split(/[\r\n;；]/)) {
+    const item = segment.trim()
+      .replace(/^(?:\d+[.、](?!\d)|[（(]\d+[）)]|[-*•])\s*/, '')
+      .trim();
+    if (!item || /[:：]$/.test(item)) continue;
+    items.add(item);
+  }
+  return Array.from(items, (item) => parseNotice(item, now));
+}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { parseNotice } from './parser';
+import { parseNotices } from './parser';
 import { STRINGS, type Lang } from './i18n';
 import { EXAMPLE_NOTICES, sampleTasks } from './sample';
 import {
@@ -11,6 +11,7 @@ const STORAGE_KEY = 'ddl-radar-tasks-v1';
 const LANG_KEY = 'ddl-radar-lang';
 
 interface Draft {
+  key: string;
   title: string;
   dueLocal: string; // value for <input type="datetime-local">
   category: Category;
@@ -59,7 +60,10 @@ export default function App() {
 
   const [tasks, setTasks] = useState<Task[]>(loadTasks);
   const [notice, setNotice] = useState('');
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const [drafts, setDrafts] = useState<Draft[]>([]);
+  const batch = drafts.length > 1;
+  const missingDates = drafts.flatMap((d, i) => d.dueLocal ? [] : [i + 1]);
+  const canSubmit = drafts.length > 0 && !missingDates.length && drafts.every(d => d.title.trim());
   const [view, setView] = useState<'all' | 'today'>('all');
   const [now, setNow] = useState(() => new Date());
 
@@ -104,9 +108,9 @@ export default function App() {
     return URGENCY_ORDER.filter((u) => map.has(u)).map((u) => [u, map.get(u)!] as const);
   }, [visible, now]);
 
-  function handleParse() {
-    const result = parseNotice(notice);
-    setDraft({
+  function handleParse(text: string) {
+    setDrafts(parseNotices(text).map(result => ({
+      key: newId(),
       title: result.title,
       dueLocal: result.due ? toLocalInput(result.due) : '',
       category: result.category,
@@ -114,43 +118,48 @@ export default function App() {
       matchedDateText: result.matchedDateText,
       noDate: result.due === null,
       editingId: null,
-    });
+    })));
   }
 
   function startManual() {
     const d = new Date();
     d.setDate(d.getDate() + 1);
     d.setHours(23, 59, 0, 0);
-    setDraft({
+    setDrafts([{
+      key: newId(),
       title: '', dueLocal: toLocalInput(d), category: 'course', note: '',
       matchedDateText: null, noDate: false, editingId: null,
-    });
+    }]);
   }
 
   function startEdit(task: Task) {
-    setDraft({
+    setDrafts([{
+      key: newId(),
       title: task.title, dueLocal: toLocalInput(new Date(task.due)),
       category: task.category, note: task.note,
       matchedDateText: null, noDate: false, editingId: task.id,
-    });
+    }]);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  function submitDraft() {
-    if (!draft || !draft.title.trim() || !draft.dueLocal) return;
-    const due = new Date(draft.dueLocal).toISOString();
-    if (draft.editingId) {
-      setTasks((prev) => prev.map((x) => x.id === draft.editingId
-        ? { ...x, title: draft.title.trim(), due, category: draft.category, note: draft.note }
-        : x));
+  function submitDrafts() {
+    if (!canSubmit) return;
+    const first = drafts[0];
+    if (first.editingId) {
+      setTasks(prev => prev.map(task => task.id === first.editingId
+        ? { ...task, title: first.title.trim(), due: new Date(first.dueLocal).toISOString(),
+            category: first.category, note: first.note }
+        : task));
     } else {
-      setTasks((prev) => [...prev, {
-        id: newId(), title: draft.title.trim(), due, category: draft.category,
-        note: draft.note, done: false, createdAt: new Date().toISOString(),
-      }]);
+      const createdAt = new Date().toISOString();
+      const additions = drafts.map(d => ({
+        id: d.key, title: d.title.trim(), due: new Date(d.dueLocal).toISOString(),
+        category: d.category, note: d.note, done: false, createdAt,
+      }));
+      setTasks(prev => [...prev, ...additions]);
       setNotice('');
     }
-    setDraft(null);
+    setDrafts([]);
   }
 
   const fmtDue = (iso: string) =>
@@ -191,53 +200,81 @@ export default function App() {
             value={notice}
             onChange={(e) => setNotice(e.target.value)}
             placeholder={t.pastePlaceholder}
-            rows={3}
+            rows={batch ? 4 : 3}
           />
-          <div className="row">
-            <button className="btn primary" onClick={handleParse} disabled={!notice.trim()}>
+          <div className="row wrap">
+            <button className="btn primary" onClick={() => handleParse(notice)} disabled={!notice.trim()}>
               {t.parse}
             </button>
-            <button className="btn ghost" onClick={() => setNotice(EXAMPLE_NOTICES[lang])}>
+            <button className="btn ghost" onClick={() => { if (batch) setDrafts([]); setNotice(EXAMPLE_NOTICES[lang]); }}>
               {t.tryExample}
             </button>
+            <button className="btn ghost batch-example" onClick={() => {
+              setNotice(t.batchExample);
+              handleParse(t.batchExample);
+            }}>{t.tryBatch}</button>
             <button className="btn ghost" onClick={startManual}>{t.addManually}</button>
           </div>
 
-          {draft && (
+          {drafts.length > 0 && (
             <div className="confirm">
-              <h3>{draft.editingId ? t.editTask : t.confirmTitle}</h3>
-              {draft.noDate && <p className="warn">{t.noDate}</p>}
-              {draft.matchedDateText && (
-                <p className="matched">{t.matched}: “{draft.matchedDateText}”</p>
+              <h3>{batch ? t.reviewBatch(drafts.length) : drafts[0].editingId ? t.editTask : t.confirmTitle}</h3>
+              {drafts.map((draft, i) => {
+                const setDraft = (updated: Draft) =>
+                  setDrafts(prev => prev.map(d => d.key === draft.key ? updated : d));
+                return (
+                  <div key={draft.key} className={batch ? 'batch-item' : undefined}>
+                    {batch && (
+                      <div className="batch-heading">
+                        <strong>{t.item(i + 1)}</strong>
+                        <button className="btn small danger"
+                          aria-label={t.delete + ' ' + t.item(i + 1)}
+                          onClick={() => setDrafts(prev => prev.filter(d => d.key !== draft.key))}>
+                          {t.delete}
+                        </button>
+                      </div>
+                    )}
+                    {!batch && draft.noDate && <p className="warn">{t.noDate}</p>}
+                    {!batch && draft.matchedDateText && (
+                      <p className="matched">{t.matched}: “{draft.matchedDateText}”</p>
+                    )}
+                    <div className={batch ? 'batch-fields' : undefined}>
+                      <label>{t.title}
+                        <input value={draft.title}
+                          onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
+                      </label>
+                      <div className="row wrap">
+                        <label className="grow">{t.due}
+                          <input type="datetime-local" aria-invalid={batch && !draft.dueLocal} value={draft.dueLocal}
+                            onChange={(e) => setDraft({ ...draft, dueLocal: e.target.value, noDate: !e.target.value })} />
+                        </label>
+                        <label className="grow">{t.category}
+                          <select value={draft.category}
+                            onChange={(e) => setDraft({ ...draft, category: e.target.value as Category })}>
+                            {(Object.keys(t.categories) as Category[]).map((c) => (
+                              <option key={c} value={c}>{t.categories[c]}</option>
+                            ))}
+                          </select>
+                        </label>
+                      </div>
+                    </div>
+                    {!batch && (
+                      <label>{t.note}
+                        <input value={draft.note}
+                          onChange={(e) => setDraft({ ...draft, note: e.target.value })} />
+                      </label>
+                    )}
+                  </div>
+                );
+              })}
+              {batch && missingDates.length > 0 && (
+                <p role="status" className="warn">{t.missingDates(missingDates.join(lang === 'zh' ? '、' : ', '))}</p>
               )}
-              <label>{t.title}
-                <input value={draft.title}
-                  onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
-              </label>
               <div className="row wrap">
-                <label className="grow">{t.due}
-                  <input type="datetime-local" value={draft.dueLocal}
-                    onChange={(e) => setDraft({ ...draft, dueLocal: e.target.value, noDate: false })} />
-                </label>
-                <label className="grow">{t.category}
-                  <select value={draft.category}
-                    onChange={(e) => setDraft({ ...draft, category: e.target.value as Category })}>
-                    {(Object.keys(t.categories) as Category[]).map((c) => (
-                      <option key={c} value={c}>{t.categories[c]}</option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-              <label>{t.note}
-                <input value={draft.note}
-                  onChange={(e) => setDraft({ ...draft, note: e.target.value })} />
-              </label>
-              <div className="row">
-                <button className="btn primary" onClick={submitDraft}
-                  disabled={!draft.title.trim() || !draft.dueLocal}>
-                  {draft.editingId ? t.save : t.addTask}
+                <button className="btn primary" onClick={submitDrafts} disabled={!canSubmit}>
+                  {batch ? t.addAll(drafts.length) : drafts[0].editingId ? t.save : t.addTask}
                 </button>
-                <button className="btn ghost" onClick={() => setDraft(null)}>{t.cancel}</button>
+                <button className="btn ghost" onClick={() => setDrafts([])}>{t.cancel}</button>
               </div>
             </div>
           )}
