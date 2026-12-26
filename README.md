@@ -4,6 +4,10 @@
 
 Built for [Cosmo Hacks 2026](https://cosmohacks.devpost.com/) — theme: *Tech for Student & Community Life*.
 
+[Live demo](https://1701509271zhu-design.github.io/ddl-radar/)
+
+GitHub Actions tests, builds and deploys the site to GitHub Pages on each push to `main` or when the deployment workflow is run manually.
+
 ## The problem
 
 Student deadlines are scattered across course group chats, emails, academic portals and sticky notes. The hard part is not doing the work — it is remembering every deadline and typing each one into a planner by hand. DDL Radar removes the typing: **paste, confirm, done.**
