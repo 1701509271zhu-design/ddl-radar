@@ -27,12 +27,12 @@ export function sampleTasks(lang: Lang, now: Date = new Date()): Task[] {
           ['Confirm course selection', at(4, 17, 0), 'admin', '', false],
           ['Lab safety training sign-up', at(9, 12, 0), 'admin', '', false],
         ];
-  return rows.map(([title, due, category, note, done]) => ({
-    id: newId(), title, due, category, note, done, createdAt: now.toISOString(),
+  return rows.map(([title, due, category, note, done], index) => ({
+    id: newId(), sampleKey: index, title, due, category, note, done, createdAt: now.toISOString(),
   }));
 }
 
 export const EXAMPLE_NOTICES: Record<Lang, string> = {
-  en: 'Reminder: Physics homework due next Friday 11:59 PM, please submit on the course portal.',
-  zh: '通知：请大家于12月30日23:59前提交增材制造课程报告，逾期不候。',
+  en: 'Reminder: Physics homework due tomorrow 11:59 PM, please submit on the course portal.',
+  zh: '请大家于明天23:59前提交增材制造课程报告。',
 };

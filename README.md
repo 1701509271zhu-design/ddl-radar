@@ -2,7 +2,7 @@
 
 [Live demo](https://1701509271zhu-design.github.io/ddl-radar/)
 
-**Paste any class notice and DDL Radar turns it into a deadline list sorted by urgency, so students never miss an assignment again.**
+**Paste a class notice in English or Chinese, review the suggested tasks and track deadlines by urgency.**
 
 Built for [Cosmo Hacks 2026](https://cosmohacks.devpost.com/) — theme: *Tech for Student & Community Life*.
 
@@ -20,13 +20,13 @@ Student deadlines are scattered across course group chats, emails, academic port
   - `Submit by Dec 30, 11:59 PM`
   - `请大家于12月30日23:59前提交课程报告`
   - `明天下午3点半交实验报告`, `下周五期末考试`
-  - The parsed result is shown in an editable confirmation card before anything is added. If the date is missing or invalid, the app says so and asks you to fill it in — it never guesses.
+  - **Try an example** and **Try 3 tasks** open editable previews immediately. Review the title, date and category before saving.
 - **Urgency radar** — Every task is automatically graded *Overdue / Today / Within 3 days / Next 7 days / Later*, grouped by icon and color, and sorted by due time. “Next 7 days” (未来7天) covers days 4–7 from today, even across a Sunday. Each open task shows a relative time beside its deadline. The responsive dark interface supports keyboard focus indicators and reduced motion.
 - **Today focus** — The list shows overdue tasks and tasks due today. The ring counts completed tasks due today against all tasks due today, including those overdue since earlier today. Urgency and focus refresh every minute.
 - **Task management** — Add, edit, delete and check off tasks with title, due datetime, category (course / exam / admin / life) and notes. Undo the most recent single deletion within five seconds. Clear completed tasks separately or confirm **Clear all** to remove every task.
-- **One-click sample data** — Judges and first-time users can see every urgency band instantly.
+- **One-click sample data** — Judges and first-time users can see every urgency band instantly. Loading samples again adds only missing sample entries.
 - **Bilingual UI** — English by default, one tap to switch to Chinese.
-- **Zero backend** — All data lives in your browser's `localStorage`. No account, no server, works offline after load.
+- **Zero backend** — All data lives in your browser's `localStorage`. No account, no server, tasks stay in this browser and can be edited after the page loads without a connection.
 
 ## Screenshots
 
@@ -43,7 +43,7 @@ Requirements: Node.js 18+ and npm.
 ```bash
 npm install
 npm run dev      # start the dev server (Vite prints the local URL)
-npm test         # run the parser unit tests (Vitest)
+npm test         # test parsing, urgency groups and relative examples (Vitest)
 npm run build    # type-check + production build into dist/
 npm run preview  # preview the production build
 ```
@@ -59,7 +59,12 @@ npm run preview  # preview the production build
 | `src/i18n.ts` | English / Chinese UI strings |
 | `src/sample.ts` | Relative-date sample data and example notices |
 
-Date expressions are messier than they look — "next Friday" can mean two different days, notices mix Chinese and English, and times appear as `23:59`, `11:59 PM`, or not at all. The parser handles these cases with explicit rules (for example, a bare weekday means its next occurrence, `next Friday` means Friday of next week, and a month/day already past rolls into next year), and the confirmation card shows exactly which substring produced the date.
+### Supported formats and limits
+
+- Common inputs include `2027-01-05`, `Dec 30`, `12月30日`, `tomorrow`, `in 3 days`, `下周五`, `23:59`, `11 PM`, `noon` and `下午3点半`. Times use the browser’s local time zone.
+- A bare weekday means its next occurrence. `next Friday` means Friday of next week. A month and day that have already passed roll into next year.
+- A recognized date without a recognized clock time defaults to **23:59**, marked on the card. Missing or invalid dates, detected invalid times and time ranges require manual entry.
+- The parser uses local rules. Unfamiliar wording can be missed, and a notice with several dates can select the first one. Use one deadline per line and check each preview before adding it.
 
 ## AI use disclosure
 

@@ -162,3 +162,39 @@ describe('submission instructions', () => {
     expectDue('英语演讲稿12月30日18:00前发到邮箱', 2026, 12, 30, 18, 0);
   });
 });
+
+describe('clock validation', () => {
+  it.each(['25:00', '12:60', '00:30 PM', '13pm', '9:99 AM', '25点', '下午3点70分',
+    '9:00–11:00', '9-11 PM', '9点到11点', '9 AM or noon', '9:00 and 25:00',
+  ])('asks for review of %s', clock => {
+    const result = parseNotice('Report tomorrow ' + clock, NOW);
+    expect(result.due).toBeNull();
+    expect(result.timeStatus).toBe('invalid');
+  });
+
+  it('recognizes noon', () => expectDue('Report tomorrow at noon', 2026, 12, 25, 12, 0));
+  it('marks only implicit end of day', () => {
+    expect(parseNotice('Report tomorrow', NOW).timeStatus).toBe('default');
+    expect(parseNotice('Report tomorrow 23:59', NOW).timeStatus).toBeUndefined();
+  });
+});
+
+it.each([
+  ['前端开发作业明天交', '前端开发作业'],
+  ['周五下午3点交论文', '论文'],
+  ['数学作业明天交给老师', '数学作业'],
+  ['Essay due Jan 5, 2028 at 9:30 AM', 'Essay'],
+  ['明天前提交前端开发', '前端开发'],
+  ['明天社交实践', '社交实践'],
+])('keeps the task title in %s', (notice, title) => {
+  expect(parseNotice(notice, NOW).title).toBe(title);
+});
+
+it.each(['9:00–11:00', '9:00-11', '9-11 PM', '上午9点至下午3点'])(
+  'removes the whole range %s and requires a deadline', range => {
+    const result = parseNotice('报告明天' + range, NOW);
+    expect(result.title).toBe('报告');
+    expect(result.due).toBeNull();
+    expect(result.timeStatus).toBe('invalid');
+  },
+);

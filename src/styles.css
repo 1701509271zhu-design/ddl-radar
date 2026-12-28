@@ -214,7 +214,14 @@ label { display: block; font-size: .88rem; color: var(--muted); margin: 10px 0; 
 footer { text-align: center; color: var(--muted); font-size: 14px; margin-top: 28px; }
 
 /* Multi-task review */
-.btn.batch-example { color: var(--accent); border-color: var(--accent); }
+h2 label { margin: 0; color: inherit; font: inherit; }
+.btn.batch-example {
+  color: #81f8ec;
+  background: #16434c;
+  border-color: var(--accent);
+  font-weight: 700;
+}
+.batch-example small { display: block; font-size: 12px; color: var(--text); font-weight: 400; }
 .batch-item {
   margin: 12px 0; padding: 12px; background: var(--panel);
   border: 1px solid rgba(255,255,255,.14); border-radius: 12px;

@@ -2,6 +2,7 @@ export type Category = 'course' | 'exam' | 'admin' | 'life';
 
 export interface Task {
   id: string;
+  sampleKey?: number;
   title: string;
   /** ISO 8601 datetime string */
   due: string;

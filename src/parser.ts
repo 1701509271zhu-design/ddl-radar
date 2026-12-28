@@ -13,6 +13,7 @@ export interface ParseResult {
   title: string;
   /** Parsed due datetime, or null when no date could be recognized. */
   due: Date | null;
+  timeStatus?: 'default' | 'invalid';
   category: Category;
   /** The exact substring that produced the date (for transparency in UI). */
   matchedDateText: string | null;
@@ -183,46 +184,44 @@ function findDate(text: string, now: Date): DateHit | null {
   return hits[0];
 }
 
-interface TimeHit { hours: number; minutes: number; text: string }
+// Read all clock expressions before choosing a deadline. A range or
+// multiple clocks needs review, even when one endpoint looks valid.
+function readTime(text: string) {
+  const clock = /(?<!\d)\d+[:：]\d+(?:[:：]\d+)?(?:\s*[ap]m\b)?|(?<!\d)\d+\s*[ap]m\b|\bnoon\b|(?:上午|早上|中午|下午|晚上|夜里)?\s*(?:\d+|[一二两三四五六七八九十]+)点(?:半|\d+\s*分?)?/gi;
+  // Include a bare endpoint only beside a clock, so month-day dates stay intact.
+  const separator = String.raw`\s*(?:[-–—~至到]|\bto\b)\s*`;
+  const endpoint = String.raw`(?:${clock.source})`;
+  const range = new RegExp(
+    `${endpoint}${separator}(?:${endpoint}|\\d{1,2}(?!\\d))|(?<!\\d)\\d{1,2}${separator}${endpoint}`, 'i');
+  const interval = text.match(range);
+  if (interval) return { spans: [interval[0]], status: 'invalid' as const };
+  const spans = text.match(clock) ?? [];
+  if (spans.length === 0) return { spans, status: 'default' as const };
+  const time = spans.length === 1 ? parseClock(spans[0].trim()) : null;
+  return time ? { spans, time } : { spans, status: 'invalid' as const };
+}
 
-function findTime(text: string): TimeHit | null {
-  let m: RegExpMatchArray | null;
-  // 23:59 / 11:59 PM / 11:59pm
-  if ((m = text.match(/(?<!\d)(\d{1,2}):(\d{2})\s*([AaPp][Mm])?/))) {
-    let h = +m[1];
-    const min = +m[2];
-    if (h <= 23 && min <= 59) {
-      if (m[3]) {
-        const pm = m[3].toLowerCase() === 'pm';
-        if (pm && h < 12) h += 12;
-        if (!pm && h === 12) h = 0;
-      }
-      return { hours: h, minutes: min, text: m[0] };
+function parseClock(token: string) {
+  if (/^noon$/i.test(token)) return { hours: 12, minutes: 0 };
+  const numeric = token.match(/^(\d{1,2})(?:[:：](\d{2}))?\s*([ap]m)?$/i);
+  if (numeric) {
+    let hours = Number(numeric[1]);
+    const minutes = Number(numeric[2] ?? 0);
+    if (hours > 23 || minutes > 59) return null;
+    if (numeric[3]) {
+      if (hours < 1 || hours > 12) return null;
+      hours = hours % 12 + (numeric[3].toLowerCase() === 'pm' ? 12 : 0);
     }
+    return { hours, minutes };
   }
-  // 11pm / 11 PM
-  if ((m = text.match(/(?<!\d)(\d{1,2})\s*([AaPp][Mm])\b/))) {
-    let h = +m[1];
-    if (h >= 1 && h <= 12) {
-      const pm = m[2].toLowerCase() === 'pm';
-      if (pm && h < 12) h += 12;
-      if (!pm && h === 12) h = 0;
-      return { hours: h, minutes: 0, text: m[0] };
-    }
-  }
-  // 下午3点半 / 晚上8点 / 14点30分 / 中午12点
-  if ((m = text.match(/(上午|早上|中午|下午|晚上|夜里)?\s*(\d{1,2}|[一二两三四五六七八九十]+)\s*点(半|(\d{1,2})\s*分?)?/))) {
-    const rawH = cnNum(m[2]);
-    if (rawH !== null && rawH <= 23) {
-      let h = rawH;
-      const period = m[1];
-      if ((period === '下午' || period === '晚上' || period === '夜里') && h < 12) h += 12;
-      if (period === '中午' && h < 11) h += 12;
-      const min = m[3] === '半' ? 30 : m[4] ? +m[4] : 0;
-      if (min <= 59) return { hours: h, minutes: min, text: m[0] };
-    }
-  }
-  return null;
+  const zh = token.match(/^(上午|早上|中午|下午|晚上|夜里)?(.+?)点(半|(\d{1,2})\s*分?)?$/);
+  if (!zh) return null;
+  let hours = cnNum(zh[2]);
+  const minutes = zh[3] === '半' ? 30 : Number(zh[4] ?? 0);
+  if (hours === null || hours > 23 || minutes > 59) return null;
+  if (['下午', '晚上', '夜里'].includes(zh[1]) && hours < 12) hours += 12;
+  if (zh[1] === '中午' && hours < 11) hours += 12;
+  return { hours, minutes };
 }
 
 const CATEGORY_KEYWORDS: Array<[Category, RegExp]> = [
@@ -250,12 +249,14 @@ function extractTitle(text: string, removeSpans: string[]): string {
     .replace(/(?:请)?(?:发送到|发到|发至|发送至)(?:老师|指定)?邮箱[。！!\s]*$/, ' ')
     .replace(/\b(?:please\s+)?(?:submit|send|turn in|hand in)\s+(?:via|by|to|on)\s+(?:(?:my|the|your)\s+)?(?:e-?mail|inbox|course portal)[.!\s]*$/i, ' ')
     .replace(/请(大家|同学们|各位)?(于|在)?/g, ' ')
-    .replace(/(截止|之前|前)(提交|完成|交|上交)?/g, ' ')
+    .replace(/(?:截止|之前|\s前(?!端|沿|景|言|期))(?:提交|完成|上交|交(?!给|通|流|易))?/g, ' ')
+    .replace(/交给老师[。！!\s]*$/, ' ')
+    .replace(/^\s*(?:提交|上交|交(?=论文|作业|报告|实验))/, ' ')
     .replace(/\b(due|deadline|submit|by|before|please|reminder|note)\b[:：]?/gi, ' ')
     .replace(/[，。；：、,.!?！？;:\n\r\t]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
-  t = t.replace(/\s+(?:提交|上交|交|hand in|turn in)$/i, '');
+  t = t.replace(/\s+(?:提交|上交|交|at|hand in|turn in)$/i, '');
   // Prefer the first meaningful chunk; keep it short enough for a card.
   if (t.length > 60) t = t.slice(0, 60).trim();
   return t;
@@ -266,18 +267,22 @@ export function parseNotice(text: string, now: Date = new Date()): ParseResult {
   const category = detectCategory(clean);
   if (!clean) return { title: '', due: null, category, matchedDateText: null };
 
-  const dateHit = findDate(clean, now);
-  const timeHit = findTime(clean);
+  const { spans, status, time } = readTime(clean);
+  // A range such as 9:00-11 contains a misleading month-day fragment.
+  const dateText = status === 'invalid'
+    ? spans.reduce((rest, span) => rest.replace(span, ' '), clean)
+    : clean;
+  const dateHit = findDate(dateText, now);
 
   let due: Date | null = null;
-  if (dateHit) {
+  if (dateHit && status !== 'invalid') {
     due = new Date(dateHit.date);
     // Default to end-of-day when the notice gives a date but no time.
-    due.setHours(timeHit ? timeHit.hours : 23, timeHit ? timeHit.minutes : 59, 0, 0);
+    due.setHours(time?.hours ?? 23, time?.minutes ?? 59, 0, 0);
   }
 
-  const title = extractTitle(clean, [dateHit?.text ?? '', timeHit?.text ?? '']);
-  return { title, due, category, matchedDateText: dateHit?.text ?? null };
+  const title = extractTitle(clean, [dateHit?.text ?? '', ...spans]);
+  return { title, due, category, timeStatus: status, matchedDateText: dateHit?.text ?? null };
 }
 
 /** Split a list before parsing so dates and categories stay local to each item. */

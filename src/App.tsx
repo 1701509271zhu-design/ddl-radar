@@ -17,6 +17,7 @@ interface Draft {
   category: Category;
   note: string;
   matchedDateText: string | null;
+  timeStatus?: 'default' | 'invalid';
   noDate: boolean;
   editingId: string | null;
 }
@@ -37,17 +38,18 @@ function loadTasks(): Task[] {
   }
 }
 
-function ProgressRing({ ratio }: { ratio: number }) {
+function ProgressRing({ ratio }: { ratio: number | null }) {
+  const label = ratio === null ? '—' : `${Math.round(ratio * 100)}%`;
   const r = 30;
   const c = 2 * Math.PI * r;
   return (
     <svg className="ring" width="76" height="76" viewBox="0 0 76 76" role="img"
-      aria-label={`${Math.round(ratio * 100)}%`}>
+      aria-label={label}>
       <circle cx="38" cy="38" r={r} className="ring-track" />
       <circle cx="38" cy="38" r={r} className="ring-value"
-        strokeDasharray={c} strokeDashoffset={c * (1 - ratio)} />
+        strokeDasharray={c} strokeDashoffset={c * (1 - (ratio ?? 0))} />
       <text x="38" y="43" textAnchor="middle" className="ring-text">
-        {Math.round(ratio * 100)}%
+        {label}
       </text>
     </svg>
   );
@@ -74,7 +76,7 @@ export default function App() {
   }
 
   function clearAll() {
-    if (!window.confirm(t.confirmClearAll)) return;
+    if (!window.confirm(t.confirmClearAll(tasks.length))) return;
     setDeleted(null);
     setTasks([]);
     setDrafts(prev => prev.filter(d => !d.editingId));
@@ -85,7 +87,8 @@ export default function App() {
     const samples = sampleTasks(lang, time);
     setNow(time);
     setView('all');
-    setTasks(prev => [...prev, ...samples]);
+    setTasks(prev => [...prev, ...samples.filter(sample =>
+      !prev.some(task => task.sampleKey === sample.sampleKey))]);
   }
 
   const [notice, setNotice] = useState('');
@@ -123,7 +126,7 @@ export default function App() {
   });
   const todayTasks = focusTasks.filter((x) => new Date(x.due).toDateString() === now.toDateString());
   const focusDone = todayTasks.filter((x) => x.done).length;
-  const focusRatio = todayTasks.length === 0 ? 1 : focusDone / todayTasks.length;
+  const focusRatio = todayTasks.length === 0 ? null : focusDone / todayTasks.length;
 
   const visible = view === 'today' ? focusTasks : sorted;
   const groups = useMemo(() => {
@@ -144,6 +147,7 @@ export default function App() {
       dueLocal: result.due ? toLocalInput(result.due) : '',
       category: result.category,
       note: '',
+      timeStatus: result.timeStatus,
       matchedDateText: result.matchedDateText,
       noDate: result.due === null,
       editingId: null,
@@ -211,6 +215,7 @@ export default function App() {
 
   const fmtDue = (iso: string) =>
     new Intl.DateTimeFormat(lang === 'zh' ? 'zh-CN' : 'en-US', {
+      year: new Date(iso).getFullYear() === now.getFullYear() ? undefined : 'numeric',
       month: 'short', day: 'numeric', weekday: 'short',
       hour: 'numeric', minute: '2-digit',
     }).format(new Date(iso));
@@ -241,9 +246,9 @@ export default function App() {
 
       <main>
         <section className="card paste-card">
-          <h2>{t.pasteTitle}</h2>
+          <h2><label htmlFor="notice">{t.pasteTitle}</label></h2>
           <p className="hint">{t.pasteHint}</p>
-          <textarea
+          <textarea id="notice"
             value={notice}
             onChange={(e) => setNotice(e.target.value)}
             placeholder={t.pastePlaceholder}
@@ -253,13 +258,16 @@ export default function App() {
             <button className="btn primary" onClick={() => handleParse(notice)} disabled={!notice.trim()}>
               {t.parse}
             </button>
-            <button className="btn ghost" onClick={() => { if (batch) setDrafts([]); setNotice(EXAMPLE_NOTICES[lang]); }}>
+            <button className="btn ghost" onClick={() => { setNotice(EXAMPLE_NOTICES[lang]); handleParse(EXAMPLE_NOTICES[lang]); }}>
               {t.tryExample}
             </button>
-            <button className="btn ghost batch-example" onClick={() => {
+            <button className="btn batch-example" aria-describedby="batch-hint" onClick={() => {
               setNotice(t.batchExample);
               handleParse(t.batchExample);
-            }}>{t.tryBatch}</button>
+            }}>
+              {t.tryBatch}
+              <small id="batch-hint" aria-hidden="true">{t.batchHint}</small>
+            </button>
             <button className="btn ghost" onClick={startManual}>{t.addManually}</button>
           </div>
 
@@ -281,7 +289,9 @@ export default function App() {
                         </button>
                       </div>
                     )}
-                    {!batch && draft.noDate && <p className="warn">{t.noDate}</p>}
+                    {draft.timeStatus === 'invalid' && <p className="warn">{t.invalidTime}</p>}
+                    {draft.timeStatus === 'default' && draft.dueLocal && <p className="matched">{t.defaultTime}</p>}
+                    {!batch && draft.noDate && draft.timeStatus !== 'invalid' && <p className="warn">{t.noDate}</p>}
                     {!batch && draft.matchedDateText && (
                       <p className="matched">{t.matched}: “{draft.matchedDateText}”</p>
                     )}
@@ -292,8 +302,8 @@ export default function App() {
                       </label>
                       <div className="row wrap">
                         <label className="grow">{t.due}
-                          <input type="datetime-local" aria-invalid={batch && !draft.dueLocal} value={draft.dueLocal}
-                            onChange={(e) => setDraft({ ...draft, dueLocal: e.target.value, noDate: !e.target.value })} />
+                          <input type="datetime-local" aria-invalid={draft.noDate} value={draft.dueLocal}
+                            onChange={(e) => setDraft({ ...draft, dueLocal: e.target.value, timeStatus: undefined, noDate: !e.target.value })} />
                         </label>
                         <label className="grow">{t.category}
                           <select value={draft.category}
@@ -331,7 +341,7 @@ export default function App() {
           <ProgressRing ratio={focusRatio} />
           <div>
             <h2>{t.todayFocus}</h2>
-            <p className="hint">{t.todayFocusHint} · {focusDone}/{todayTasks.length} {t.done}</p>
+            <p className="hint">{focusRatio === null ? t.noToday : <>{t.todayFocusHint} · {focusDone}/{todayTasks.length} {t.done}</>}</p>
           </div>
           <div className="view-toggle" role="tablist">
             <button className={view === 'all' ? 'active' : ''} onClick={() => setView('all')}>
@@ -368,7 +378,7 @@ export default function App() {
                   <article key={task.id} className={`task u-${u} ${task.done ? 'is-done' : ''}`}>
                     <button
                       className="check"
-                      aria-label={t.done}
+                      aria-label={t.toggleTask(task.title)} aria-pressed={task.done}
                       onClick={() => setTasks((prev) =>
                         prev.map((x) => x.id === task.id ? { ...x, done: !x.done } : x))}
                     >
@@ -403,7 +413,7 @@ export default function App() {
               </h3>
               {visible.filter((x) => x.done).map((task) => (
                 <article key={task.id} className="task is-done">
-                  <button className="check" aria-label={t.done}
+                  <button className="check" aria-label={t.toggleTask(task.title)} aria-pressed={task.done}
                     onClick={() => setTasks((prev) =>
                       prev.map((x) => x.id === task.id ? { ...x, done: !x.done } : x))}>✓</button>
                   <div className="task-body">
